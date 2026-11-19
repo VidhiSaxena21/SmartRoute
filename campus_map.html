@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartRoute - TIET Traffic & Road Conditions Map</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: #000000;
+      color: #e6edf3;
+    }
+    header {
+      background: #090d16;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1f293d;
+      z-index: 1000;
+    }
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-title h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #38bdf8;
+    }
+    .header-title span {
+      font-size: 0.8rem;
+      color: #f59e0b;
+      background: #1e1b12;
+      border: 1px solid #78350f;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .stats {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      display: flex;
+      gap: 16px;
+    }
+    .stats strong {
+      color: #38bdf8;
+    }
+    #map-container {
+      flex: 1;
+      position: relative;
+      background: #000000;
+      overflow: hidden;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #000000 !important;
+    }
+    .leaflet-container {
+      background: #000000 !important;
+    }
+
+    /* Node Marker Styles */
+    .node-pin {
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+    .node-pin:hover {
+      transform: scale(1.3);
+      z-index: 1000 !important;
+    }
+    .node-hub {
+      background: #f59e0b;
+      box-shadow: 0 0 12px #f59e0b, 0 0 4px #000;
+    }
+    .node-academic {
+      background: #10b981;
+      box-shadow: 0 0 10px #10b981, 0 0 4px #000;
+    }
+    .node-hostel {
+      background: #8b5cf6;
+      box-shadow: 0 0 10px #8b5cf6, 0 0 4px #000;
+    }
+    .node-sports {
+      background: #06b6d4;
+      box-shadow: 0 0 10px #06b6d4, 0 0 4px #000;
+    }
+
+    /* Pothole Warning Marker */
+    .pothole-badge {
+      background: #dc2626;
+      border: 2px solid #fef08a;
+      border-radius: 6px;
+      color: #fef08a;
+      font-size: 13px;
+      font-weight: bold;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 10px #ef4444;
+      cursor: pointer;
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); box-shadow: 0 0 6px #ef4444; }
+      50% { transform: scale(1.15); box-shadow: 0 0 14px #ef4444; }
+      100% { transform: scale(1); box-shadow: 0 0 6px #ef4444; }
+    }
+
+    /* Node Labels permanently visible */
+    .node-text-label {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      color: #f1f5f9;
+      font-size: 11px;
+      font-weight: 600;
+      text-shadow: 0 0 4px #000000, 0 0 8px #000000, 0 0 12px #000000;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .leaflet-tooltip-top:before {
+      display: none !important;
+    }
+
+    /* Overlay Sidebar / Panel */
+    .info-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 330px;
+      background: rgba(10, 15, 26, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 16px;
+      z-index: 1000;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.85);
+      font-size: 0.85rem;
+    }
+    .info-panel h3 {
+      font-size: 1rem;
+      color: #38bdf8;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 6px;
+    }
+    .info-panel p {
+      color: #94a3b8;
+      margin-bottom: 12px;
+      line-height: 1.4;
+      font-size: 0.8rem;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+    }
+    .line-indicator {
+      width: 24px;
+      height: 5px;
+      border-radius: 3px;
+      margin-right: 10px;
+      flex-shrink: 0;
+    }
+    .icon-indicator {
+      width: 20px;
+      height: 20px;
+      margin-right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .active-node-box {
+      margin-top: 12px;
+      padding: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+    }
+    .active-node-box h4 {
+      color: #f8fafc;
+      font-size: 0.9rem;
+      margin-bottom: 6px;
+    }
+    .connections-list {
+      list-style: none;
+      max-height: 170px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .connections-list li {
+      font-size: 0.77rem;
+      padding: 5px 0;
+      border-bottom: 1px solid #1e293b;
+      color: #cbd5e1;
+    }
+    .connections-list li:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-title">
+      <h1>SMARTROUTE</h1>
+      <span>Module 2: Traffic & Road Conditions</span>
+    </div>
+    <div class="stats">
+      <div>Nodes: <strong>20</strong></div>
+      <div>Roads: <strong>31 (62 Dir)</strong></div>
+      <div>Conditions: <strong>Live Multi-Criteria</strong></div>
+    </div>
+  </header>
+
+  <div id="map-container">
+    <div id="map"></div>
+
+    <div class="info-panel">
+      <h3>Traffic & Condition Legend</h3>
+      <p>Visualizing real-time condition data: heavy congestion, light traffic, and pothole hazard clusters.</p>
+
+      <div class="legend-row">
+        <div class="line-indicator" style="background: #ef4444; height: 6px; box-shadow: 0 0 8px #ef4444;"></div>
+        <span><strong>Heavy Traffic</strong> (Hostel Stretch: 8.5-9.5/10)</span>
+      </div>
+      <div class="legend-row">
+        <div class="line-indicator" style="background: #22c55e; height: 5px; box-shadow: 0 0 8px #22c55e;"></div>
+        <span><strong>Very Light Traffic</strong> (Central Spine: 1.0/10)</span>
+      </div>
+      <div class="legend-row">
+        <div class="line-indicator" style="background: #0284c7; height: 4px;"></div>
+        <span><strong>Normal / Moderate Traffic</strong> (2.0-4.5/10)</span>
+      </div>
+      <div class="legend-row">
+        <div class="icon-indicator">⚠️</div>
+        <span><strong>Pothole Warning</strong> (SBOP, K-Hostel, E&G)</span>
+      </div>
+
+      <div class="active-node-box" id="node-inspector">
+        <h4>Hover/Click any Road or Node</h4>
+        <div style="color: #64748b; font-size: 0.8rem;">Click a node to inspect all outgoing roads, traffic congestion levels, potholes, and travel times.</div>
+      </div>
+
+      <!-- Module 3 Routing Mode Selector -->
+      <div style="margin-top: 14px; padding-top: 10px; border-top: 1px solid #1e293b;">
+        <label style="font-size: 0.78rem; font-weight: 600; color: #38bdf8; display: block; margin-bottom: 6px;">
+          Active Routing Mode (Module 3):
+        </label>
+        <select id="mode-selector" style="width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #334155; padding: 6px 10px; border-radius: 6px; font-size: 0.82rem; cursor: pointer;">
+          <option value="BALANCED">BALANCED (Dist 0.2, Time 0.2, Potholes 0.2, Qual 0.15, Traf 0.15, Safe 0.1)</option>
+          <option value="SMOOTHEST">SMOOTHEST (Potholes 0.35, Quality 0.25, Dist 0.1, Time 0.1, Traf 0.1, Safe 0.1)</option>
+          <option value="FASTEST">FASTEST (Time 0.60, Traffic 0.30, Dist 0.10)</option>
+          <option value="SHORTEST">SHORTEST (Distance 1.00)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // 1. Initialize Map with Pure Black Background (NO tile layer)
+    const map = L.map('map', {
+      zoomControl: true,
+      attributionControl: false
+    });
+
+    // 2. Define the 20 Campus Nodes
+    const nodes = [
+      { id: 1,  name: "Main Gate",                 type: "hub",      lat: 30.3538, lon: 76.3718 },
+      { id: 2,  name: "Library Roundabout",        type: "hub",      lat: 30.3552, lon: 76.3685 },
+      { id: 3,  name: "CSED & Dean Office",        type: "academic", lat: 30.3562, lon: 76.3685 },
+      { id: 4,  name: "TSLAS",                     type: "academic", lat: 30.3575, lon: 76.3710 },
+      { id: 5,  name: "Health Centre & Staff Qtrs",type: "academic", lat: 30.3572, lon: 76.3670 },
+      { id: 6,  name: "Polytechnic & L-Hostel",    type: "hostel",   lat: 30.3590, lon: 76.3655 },
+      { id: 7,  name: "K-Hostel & North Field",    type: "hostel",   lat: 30.3592, lon: 76.3625 },
+      { id: 8,  name: "Sports Complex & Kravings", type: "hub",      lat: 30.3552, lon: 76.3650 },
+      { id: 9,  name: "Tennis Court & Fete Area",  type: "sports",   lat: 30.3552, lon: 76.3628 },
+      { id: 10, name: "OAT & COS",                 type: "sports",   lat: 30.3552, lon: 76.3605 },
+      { id: 11, name: "Synthetic Track",           type: "sports",   lat: 30.3560, lon: 76.3585 },
+      { id: 12, name: "M-Hostel",                  type: "hostel",   lat: 30.3530, lon: 76.3585 },
+      { id: 13, name: "D & C Hostel",              type: "hostel",   lat: 30.3525, lon: 76.3605 },
+      { id: 14, name: "B & O Hostel",              type: "hostel",   lat: 30.3525, lon: 76.3622 },
+      { id: 15, name: "J & H Hostel (Mandir)",     type: "hostel",   lat: 30.3538, lon: 76.3628 },
+      { id: 16, name: "A-Hostel",                  type: "hostel",   lat: 30.3525, lon: 76.3634 },
+      { id: 17, name: "PG & Q Hostel (Nirvana)",   type: "hostel",   lat: 30.3525, lon: 76.3655 },
+      { id: 18, name: "Guest House & SBOP",        type: "academic", lat: 30.3528, lon: 76.3680 },
+      { id: 19, name: "Audi & Academic Blocks",    type: "academic", lat: 30.3540, lon: 76.3685 },
+      { id: 20, name: "Workshop & East Parking",   type: "academic", lat: 30.3545, lon: 76.3705 }
+    ];
+
+    const nodeLookup = {};
+    const adjacency = {};
+    nodes.forEach(n => {
+      nodeLookup[n.id] = n;
+      adjacency[n.id] = [];
+    });
+
+    // 3. Define All Road Segments with Module 2 Conditions
+    const roads = [
+      // VERY LIGHT TRAFFIC ROUTE (Thin Green on Map: Library to Fete Area/OAT)
+      { from: 10, to: 9,  name: "Central Spine Avenue", dist: 0.23, speed: 25, pothole: 0.5, quality: 9.5, traffic: 1.0, safety: 9.5, isLightTraffic: true },
+      { from: 9,  to: 8,  name: "Central Spine Avenue", dist: 0.22, speed: 25, pothole: 0.8, quality: 9.2, traffic: 1.2, safety: 9.2, isLightTraffic: true },
+      { from: 8,  to: 2,  name: "Central Spine Avenue", dist: 0.35, speed: 30, pothole: 0.5, quality: 9.5, traffic: 1.5, safety: 9.0, isLightTraffic: true },
+
+      // HEAVY TRAFFIC CORRIDOR (Bold Red on Map: Southern Stretch D->C->O->B->A->PG->Q->Gate)
+      { from: 12, to: 13, name: "South-West Perimeter Road", dist: 0.21, speed: 20, pothole: 3.0, quality: 6.0, traffic: 8.5, safety: 7.5, isHeavyTraffic: true },
+      { from: 13, to: 14, name: "Hostel South Promenade", dist: 0.18, speed: 25, pothole: 2.5, quality: 6.0, traffic: 9.2, safety: 7.5, isHeavyTraffic: true },
+      { from: 14, to: 16, name: "Hostel South Promenade", dist: 0.12, speed: 25, pothole: 2.0, quality: 6.5, traffic: 9.0, safety: 7.5, isHeavyTraffic: true },
+      { from: 16, to: 17, name: "Hostel South Promenade", dist: 0.21, speed: 25, pothole: 2.8, quality: 6.0, traffic: 9.0, safety: 7.5, isHeavyTraffic: true },
+      { from: 17, to: 18, name: "South Campus Way", dist: 0.25, speed: 25, pothole: 3.2, quality: 5.5, traffic: 8.8, safety: 7.0, isHeavyTraffic: true },
+      { from: 18, to: 1,  name: "Admin South Loop", dist: 0.25, speed: 30, pothole: 3.5, quality: 5.5, traffic: 8.5, safety: 7.5, isHeavyTraffic: true },
+
+      // POTHOLE HAZARD CLUSTER (SBOP Lawns, AUDI, Directorate, G-Block)
+      { from: 2,  to: 19, name: "Central Academic Corridor", dist: 0.15, speed: 20, pothole: 8.5, quality: 2.5, traffic: 4.5, safety: 4.5, isPotholeHazard: true },
+      { from: 18, to: 19, name: "Auditorium Approach Road", dist: 0.14, speed: 20, pothole: 9.0, quality: 2.0, traffic: 5.5, safety: 4.0, isPotholeHazard: true },
+      { from: 19, to: 20, name: "Directorate Link Road", dist: 0.20, speed: 25, pothole: 8.0, quality: 3.0, traffic: 5.0, safety: 4.5, isPotholeHazard: true },
+
+      // POTHOLE WARNING LOCATIONS (K-Hostel & Sports Complex)
+      { from: 6,  to: 7,  name: "North Campus Road", dist: 0.30, speed: 30, pothole: 6.0, quality: 4.5, traffic: 2.5, safety: 7.0, isPotholeHazard: true },
+      { from: 7,  to: 9,  name: "Cricket Ground Road", dist: 0.40, speed: 25, pothole: 5.5, quality: 5.0, traffic: 2.0, safety: 8.0, isPotholeHazard: true },
+      { from: 7,  to: 11, name: "North-West Boundary Road", dist: 0.42, speed: 30, pothole: 6.5, quality: 4.0, traffic: 1.5, safety: 7.0, isPotholeHazard: true },
+      { from: 6,  to: 8,  name: "Hostel E-G Corridor", dist: 0.38, speed: 25, pothole: 6.5, quality: 4.5, traffic: 5.0, safety: 7.0, isPotholeHazard: true },
+
+      // OTHER CAMPUS ROADS
+      { from: 2,  to: 3,  name: "Academic Walkway", dist: 0.12, speed: 20, pothole: 1.0, quality: 9.0, traffic: 3.0, safety: 9.0 },
+      { from: 3,  to: 5,  name: "Health Centre Road", dist: 0.15, speed: 25, pothole: 2.0, quality: 8.0, traffic: 2.5, safety: 8.5 },
+      { from: 3,  to: 4,  name: "Dean Office Way", dist: 0.22, speed: 25, pothole: 1.5, quality: 8.5, traffic: 2.0, safety: 8.5 },
+      { from: 4,  to: 5,  name: "Staff Quarters North Curve", dist: 0.30, speed: 25, pothole: 3.5, quality: 7.0, traffic: 2.0, safety: 7.5 },
+      { from: 4,  to: 20, name: "East Department Road", dist: 0.28, speed: 25, pothole: 2.0, quality: 8.0, traffic: 3.0, safety: 8.0 },
+      { from: 4,  to: 1,  name: "East Perimeter Road", dist: 0.38, speed: 30, pothole: 1.5, quality: 8.5, traffic: 4.0, safety: 8.5 },
+      { from: 5,  to: 6,  name: "Staff Quarters West Road", dist: 0.22, speed: 25, pothole: 3.5, quality: 6.5, traffic: 2.0, safety: 7.5 },
+      { from: 2,  to: 20, name: "Workshop Road", dist: 0.20, speed: 25, pothole: 4.0, quality: 6.5, traffic: 4.5, safety: 7.5 },
+      { from: 20, to: 1,  name: "East Gate Boulevard", dist: 0.20, speed: 30, pothole: 1.0, quality: 9.0, traffic: 6.0, safety: 8.5 },
+      { from: 11, to: 10, name: "OAT Approach Road", dist: 0.20, speed: 25, pothole: 1.0, quality: 8.5, traffic: 1.5, safety: 8.0 },
+      { from: 11, to: 12, name: "West Track Road", dist: 0.32, speed: 25, pothole: 3.5, quality: 6.5, traffic: 3.0, safety: 7.0 },
+      { from: 10, to: 12, name: "M-Hostel Link Road", dist: 0.26, speed: 20, pothole: 3.0, quality: 7.0, traffic: 2.5, safety: 7.5 },
+      { from: 9,  to: 15, name: "Tennis Court Lane", dist: 0.18, speed: 20, pothole: 2.5, quality: 7.5, traffic: 2.0, safety: 8.0 },
+      { from: 15, to: 16, name: "Mandir Link Road", dist: 0.14, speed: 20, pothole: 3.0, quality: 7.0, traffic: 3.0, safety: 7.5 },
+      { from: 8,  to: 17, name: "Nirvana Park Road", dist: 0.30, speed: 20, pothole: 4.5, quality: 6.5, traffic: 3.5, safety: 8.0 }
+    ];
+
+    roads.forEach(r => {
+      adjacency[r.from].push({ to: r.to, road: r });
+      adjacency[r.to].push({ to: r.from, road: r });
+    });
+
+    function computeCost(road, mode) {
+      const normD = road.dist / 0.50;
+      const effSpeed = road.speed * Math.max(0.2, 1.0 - (road.traffic * 0.08));
+      const estTime = (road.dist / effSpeed) * 60;
+      const normT = estTime / 3.00;
+      const normP = road.pothole / 10.0;
+      const normQ = 1.0 - (road.quality / 10.0);
+      const normG = road.traffic / 10.0;
+      const normS = 1.0 - (road.safety / 10.0);
+
+      if (mode === "SHORTEST") return road.dist;
+      if (mode === "FASTEST")  return (0.10*normD + 0.60*normT + 0.00*normP + 0.00*normQ + 0.30*normG + 0.00*normS);
+      if (mode === "SMOOTHEST")return (0.10*normD + 0.10*normT + 0.35*normP + 0.25*normQ + 0.10*normG + 0.10*normS);
+      return (0.20*normD + 0.20*normT + 0.20*normP + 0.15*normQ + 0.15*normG + 0.10*normS);
+    }
+
+    // 4. Draw Roads (Styled by Condition: Red for Heavy Traffic, Green for Light Traffic, Cyan for Normal)
+    roads.forEach((road, idx) => {
+      const u = nodeLookup[road.from];
+      const v = nodeLookup[road.to];
+      if (!u || !v) return;
+
+      let lineColor = '#0284c7';
+      let lineWeight = 4;
+      let lineOpacity = 0.85;
+
+      if (road.isHeavyTraffic) {
+        lineColor = '#ef4444'; // Bold Red
+        lineWeight = 7;
+        lineOpacity = 0.95;
+      } else if (road.isLightTraffic) {
+        lineColor = '#22c55e'; // Bright Green
+        lineWeight = 5;
+        lineOpacity = 0.95;
+      }
+
+      const polyline = L.polyline([[u.lat, u.lon], [v.lat, v.lon]], {
+        color: lineColor,
+        weight: lineWeight,
+        opacity: lineOpacity,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+
+      // Effective Travel Time & Multi-Criteria Cost Calculation
+      const effSpeed = road.speed * Math.max(0.2, 1.0 - (road.traffic * 0.08));
+      const estTime = ((road.dist / effSpeed) * 60).toFixed(1);
+
+      const cShort = road.dist.toFixed(3);
+      const cFast = computeCost(road, 'FASTEST').toFixed(3);
+      const cSmooth = computeCost(road, 'SMOOTHEST').toFixed(3);
+      const cBal = computeCost(road, 'BALANCED').toFixed(3);
+
+      polyline.bindTooltip(`
+        <div style="font-family: sans-serif; font-size: 12px; line-height: 1.45;">
+          <strong style="color: ${lineColor}; font-size: 13px;">${road.name}</strong><br>
+          ${u.name} &harr; ${v.name}<br>
+          Distance: <b>${road.dist} km</b> &bull; Effective Time: <b>~${estTime} min</b><br>
+          <span style="color:#f59e0b;">Potholes: ${road.pothole}/10</span> &bull; 
+          <span style="color:#10b981;">Quality: ${road.quality}/10</span><br>
+          <span style="color:${road.traffic >= 8 ? '#ef4444' : '#38bdf8'};">Traffic: ${road.traffic}/10</span> &bull; 
+          <span style="color:#a855f7;">Safety: ${road.safety}/10</span>
+          <div style="margin-top: 6px; padding-top: 4px; border-top: 1px solid #444; font-size: 11px;">
+            <b>Module 3 Costs:</b><br>
+            Shortest: <b>${cShort}</b> | Fastest: <b>${cFast}</b><br>
+            Smoothest: <b>${cSmooth}</b> | Balanced: <b>${cBal}</b>
+          </div>
+        </div>
+      `, { sticky: true, opacity: 0.95 });
+
+      polyline.on('mouseover', function () {
+        this.setStyle({ weight: lineWeight + 3, opacity: 1.0 });
+      });
+      polyline.on('mouseout', function () {
+        this.setStyle({ weight: lineWeight, opacity: lineOpacity });
+      });
+
+      // Place Pothole Warning Markers if pothole severity >= 6.0
+      if (road.isPotholeHazard && road.pothole >= 6.0) {
+        const midLat = (u.lat + v.lat) / 2;
+        const midLon = (u.lon + v.lon) / 2;
+        
+        const potholeIcon = L.divIcon({
+          html: `<div class="pothole-badge" title="Pothole Warning: ${road.pothole}/10">⚠️</div>`,
+          className: '',
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+
+        const pMarker = L.marker([midLat, midLon], { icon: potholeIcon }).addTo(map);
+        pMarker.bindPopup(`
+          <div style="font-family:sans-serif; font-size:12px;">
+            <strong style="color:#dc2626;">⚠️ Severe Pothole Warning</strong><br>
+            Road: <b>${road.name}</b><br>
+            Pothole Severity: <b style="color:#ef4444;">${road.pothole}/10</b><br>
+            Road Quality: <b>${road.quality}/10</b> (Damaged Surface)
+          </div>
+        `);
+      }
+    });
+
+    // 5. Draw Nodes & Permanent Labels
+    const markers = [];
+    nodes.forEach(node => {
+      let pinClass = "node-pin ";
+      if (node.type === "hub") pinClass += "node-hub";
+      else if (node.type === "academic") pinClass += "node-academic";
+      else if (node.type === "hostel") pinClass += "node-hostel";
+      else pinClass += "node-sports";
+
+      const iconHtml = `<div class="${pinClass}" style="width:24px;height:24px;">${node.id}</div>`;
+
+      const customIcon = L.divIcon({
+        html: iconHtml,
+        className: '',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+
+      const marker = L.marker([node.lat, node.lon], { icon: customIcon }).addTo(map);
+      markers.push(marker);
+
+      marker.bindTooltip(`[${node.id}] ${node.name}`, {
+        permanent: true,
+        direction: 'top',
+        className: 'node-text-label',
+        offset: [0, -8]
+      });
+
+      marker.on('click', () => {
+        inspectNode(node);
+      });
+    });
+
+    // 6. Function to inspect a node and its road conditions
+    function inspectNode(node) {
+      const inspector = document.getElementById('node-inspector');
+      const neighbors = adjacency[node.id] || [];
+      
+      let html = `
+        <h4 style="color:#38bdf8;">[${node.id}] ${node.name}</h4>
+        <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:8px;">
+          Coordinates: (${node.lat.toFixed(4)}, ${node.lon.toFixed(4)})<br>
+          Connected Routes: <strong>${neighbors.length} segments</strong>
+        </div>
+        <ul class="connections-list">
+      `;
+
+      const activeMode = document.getElementById('mode-selector') ? document.getElementById('mode-selector').value : 'BALANCED';
+
+      neighbors.forEach(item => {
+        const target = nodeLookup[item.to];
+        const r = item.road;
+        const effSpeed = r.speed * Math.max(0.2, 1.0 - (r.traffic * 0.08));
+        const estMin = ((r.dist / effSpeed) * 60).toFixed(1);
+        const costVal = computeCost(r, activeMode).toFixed(3);
+
+        let trafficBadge = r.isHeavyTraffic ? '<span style="color:#ef4444;font-weight:bold;">[HEAVY]</span>' : (r.isLightTraffic ? '<span style="color:#22c55e;">[LIGHT]</span>' : '');
+        let potholeWarning = r.pothole >= 6.0 ? '⚠️' : '';
+
+        html += `
+          <li>
+            <strong>&bull; To [${target.id}] ${target.name}</strong> ${potholeWarning}<br>
+            <span style="color:#94a3b8;">${r.name} &bull; ${r.dist} km &bull; ~${estMin} min ${trafficBadge}</span><br>
+            <span style="color:#38bdf8; font-size:0.75rem;">Cost (${activeMode}): <b>${costVal}</b></span> | 
+            <span style="color:#64748b; font-size:0.72rem;">P: ${r.pothole} | Q: ${r.quality} | T: ${r.traffic}</span>
+          </li>
+        `;
+      });
+
+      html += `</ul>`;
+      inspector.innerHTML = html;
+    }
+
+    // 7. Auto-fit all nodes within view
+    const group = new L.featureGroup(markers);
+    map.fitBounds(group.getBounds().pad(0.12));
+
+  </script>
+</body>
+</html>

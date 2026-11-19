@@ -1,0 +1,32 @@
+source_id,dest_id,distance_km,speed_limit_kmh,pothole_severity,road_quality,traffic_level,safety_score,road_name
+1,18,0.25,30.0,3.5,5.5,8.5,7.5,Admin South Loop
+1,4,0.38,30.0,1.5,8.5,4.0,8.5,East Perimeter Road
+1,20,0.20,30.0,1.0,9.0,6.0,8.5,East Gate Boulevard
+2,8,0.35,30.0,0.5,9.5,1.5,9.0,Central Spine Avenue
+2,19,0.15,20.0,8.5,2.5,4.5,4.5,Central Academic Corridor
+2,3,0.12,20.0,1.0,9.0,3.0,9.0,Academic Walkway
+2,20,0.20,25.0,4.0,6.5,4.5,7.5,Workshop Road
+3,5,0.15,25.0,2.0,8.0,2.5,8.5,Health Centre Road
+3,4,0.22,25.0,1.5,8.5,2.0,8.5,Dean Office Way
+4,5,0.30,25.0,3.5,7.0,2.0,7.5,Staff Quarters North Curve
+4,20,0.28,25.0,2.0,8.0,3.0,8.0,East Department Road
+5,6,0.22,25.0,3.5,6.5,2.0,7.5,Staff Quarters West Road
+6,7,0.30,30.0,6.0,4.5,2.5,7.0,North Campus Road
+6,8,0.38,25.0,6.5,4.5,5.0,7.0,Hostel E-G Corridor
+7,9,0.40,25.0,5.5,5.0,2.0,8.0,Cricket Ground Road
+7,11,0.42,30.0,6.5,4.0,1.5,7.0,North-West Boundary Road
+8,9,0.22,25.0,0.8,9.2,1.2,9.2,Central Spine Avenue
+8,17,0.30,20.0,4.5,6.5,3.5,8.0,Nirvana Park Road
+9,10,0.23,25.0,0.5,9.5,1.0,9.5,Central Spine Avenue
+9,15,0.18,20.0,2.5,7.5,2.0,8.0,Tennis Court Lane
+10,11,0.20,25.0,1.0,8.5,1.5,8.0,OAT Approach Road
+10,12,0.26,20.0,3.0,7.0,2.5,7.5,M-Hostel Link Road
+11,12,0.32,25.0,3.5,6.5,3.0,7.0,West Track Road
+12,13,0.21,20.0,3.0,6.0,8.5,7.5,South-West Perimeter Road
+13,14,0.18,25.0,2.5,6.0,9.2,7.5,Hostel South Promenade
+14,16,0.12,25.0,2.0,6.5,9.0,7.5,Hostel South Promenade
+15,16,0.14,20.0,3.0,7.0,3.0,7.5,Mandir Link Road
+16,17,0.21,25.0,2.8,6.0,9.0,7.5,Hostel South Promenade
+17,18,0.25,25.0,3.2,5.5,8.8,7.0,South Campus Way
+18,19,0.14,20.0,9.0,2.0,5.5,4.0,Auditorium Approach Road
+19,20,0.20,25.0,8.0,3.0,5.0,4.5,Directorate Link Road
