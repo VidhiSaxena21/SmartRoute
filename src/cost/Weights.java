@@ -64,8 +64,13 @@ public class Weights {
         return new Weights(1.00, 0.00, 0.00, 0.00, 0.00, 0.00);
     }
 
+    /**
+     * Travel time already includes traffic slowdowns (RoadAttributes.getEffectiveSpeed), so
+     * FASTEST gives traffic no separate weight; earlier weights (time 0.60, traffic 0.30)
+     * counted congestion twice and could pick slower routes on real maps.
+     */
     public static Weights fastest() {
-        return new Weights(0.10, 0.60, 0.00, 0.00, 0.30, 0.00);
+        return new Weights(0.10, 0.90, 0.00, 0.00, 0.00, 0.00);
     }
 
     public static Weights smoothest() {

@@ -3,7 +3,7 @@ import algo.EdgeCostFunction;
 import algo.PathResult;
 import config.RoutePreferences;
 import cost.CostCalculator;
-import cost.PerKmCostCalculator;
+import cost.PerSegmentCostCalculator;
 import cost.RoutingMode;
 import cost.Weights;
 import data.ConditionSimulator;
@@ -41,8 +41,9 @@ import java.util.Locale;
  * Patiala is loaded from data/patiala_nodes.csv + data/patiala_roads.csv (built by
  * PatialaMapBuilder from the OSM file if they are missing).
  *
- * Runs SmartRoute vs shortest with BOTH cost functions (original per-segment CostCalculator
- * and PerKmCostCalculator) on both maps and ends with a decision table.
+ * Runs SmartRoute vs shortest with BOTH cost formulas (the old per-segment one, kept in
+ * PerSegmentCostCalculator, and the current per-km CostCalculator) on both maps, and ends
+ * with a before/after table.
  *
  * Writes to results/: campus_<cost>_trips.csv / _summary.csv, patiala_algorithms.csv,
  * patiala_simulated_<cost>_trips.csv / _summary.csv  (<cost> = per-segment or per-km).
@@ -134,37 +135,40 @@ public class EvaluationDemo {
     // Per-km cost calculator test
     // ==================================================================
 
-    /** The per-km calculator must agree with the original on a 0.5 km road and scale with length otherwise. */
+    /** The current (per-km) CostCalculator must agree with the old formula on a 0.5 km road and scale with length otherwise. */
     private static void testPerKmCostCalculator() {
-        section("TEST 0: PerKmCostCalculator vs original CostCalculator on hand-made roads");
+        section("TEST 0: CostCalculator (per km, current) vs PerSegmentCostCalculator (old) on hand-made roads");
         Node a = new Node(1, "A", 30.0, 76.0);
         Node b = new Node(2, "B", 30.0, 76.01);
         RoadAttributes rough = new RoadAttributes(8.0, 3.0, 6.0, 4.0);
         Edge half = new Edge(a, b, 0.50, 30.0, "Reference road", rough);
         Edge quarter = new Edge(a, b, 0.25, 30.0, "Short road", rough);
-        CostCalculator original = new CostCalculator();
-        PerKmCostCalculator perKm = new PerKmCostCalculator();
+        CostCalculator perKm = new CostCalculator();
+        CostCalculator old = new PerSegmentCostCalculator();
         Weights balanced = Weights.forMode(RoutingMode.BALANCED);
 
-        double o = original.calculateCost(half, balanced);
+        double o = old.calculateCost(half, balanced);
         double k = perKm.calculateCost(half, balanced);
-        System.out.printf(Locale.ROOT, "  0.50 km rough road, BALANCED: original %.4f, per-km %.4f%n", o, k);
+        System.out.printf(Locale.ROOT, "  0.50 km rough road, BALANCED: old %.4f, per-km %.4f%n", o, k);
         check(Math.abs(o - k) < 1e-12, "a 0.5 km (reference length) road costs the same under both");
 
-        CostCalculator.CostBreakdown oq = original.getCostBreakdown(quarter, balanced);
+        CostCalculator.CostBreakdown oq = old.getCostBreakdown(quarter, balanced);
         CostCalculator.CostBreakdown kq = perKm.getCostBreakdown(quarter, balanced);
         double oConditions = oq.weightedPotholes() + oq.weightedQuality() + oq.weightedTraffic() + oq.weightedSafety();
         double kConditions = kq.weightedPotholes() + kq.weightedQuality() + kq.weightedTraffic() + kq.weightedSafety();
-        System.out.printf(Locale.ROOT, "  0.25 km rough road, condition part: original %.4f, per-km %.4f%n", oConditions, kConditions);
+        System.out.printf(Locale.ROOT, "  0.25 km rough road, condition part: old %.4f, per-km %.4f%n", oConditions, kConditions);
         check(Math.abs(kConditions - oConditions / 2.0) < 1e-12,
-                "half the length -> half the condition penalty (original charges the full penalty anyway)");
+                "half the length -> half the condition penalty (the old formula charges the full penalty anyway)");
         check(Math.abs(kq.weightedDistance() - oq.weightedDistance()) < 1e-12
                         && Math.abs(kq.weightedTime() - oq.weightedTime()) < 1e-12,
                 "distance and time parts are identical in both");
-        check(Math.abs(perKm.calculateCost(quarter, kq.weights()) - kq.totalCost()) < 1e-12,
-                "per-km cost equals its own breakdown total (explanations stay consistent)");
+        check(Math.abs(perKm.calculateCost(quarter, balanced) - kq.totalCost()) < 1e-12,
+                "cost equals its own breakdown total (explanations stay consistent)");
         check(perKm.calculateCost(quarter, Weights.forMode(RoutingMode.SHORTEST)) == 0.25,
                 "SHORTEST still costs plain km");
+        Weights fastest = Weights.forMode(RoutingMode.FASTEST);
+        check(fastest.getTrafficWeight() == 0.0 && Math.abs(fastest.getTravelTimeWeight() - 0.9) < 1e-12,
+                "FASTEST weights: time 0.9, distance 0.1, no separate traffic weight (time already includes traffic)");
         perKm.setMaxPotholeThreshold(7.0);
         check(Double.isInfinite(perKm.calculateCost(quarter, balanced)), "pothole hard limit still blocks the road");
     }
@@ -200,12 +204,12 @@ public class EvaluationDemo {
         CAMPUS_REPORTS.addAll(reports);
 
         System.out.println();
-        System.out.println("  Side-by-side example (what the UI will show), per-segment cost:");
+        System.out.println("  Side-by-side example (what the UI will show):");
         RouteComparator comparator = new RouteComparator(campus);
         for (String line : comparator.sideBySide(12, 1, RoutePreferences.forMode(RoutingMode.BALANCED)).split("\\R")) {
             System.out.println("    " + line);
         }
-        ModeSummary balanced = summary(reports.get(0), "BALANCED");
+        ModeSummary balanced = summary(reports.get(reports.size() - 1), "BALANCED");
         check(balanced.changed() > 0 && !Double.isNaN(balanced.exposureChangePctChanged()),
                 "BALANCED changes some campus routes and has defined changed-trip figures");
     }
@@ -417,7 +421,7 @@ public class EvaluationDemo {
     /** Final table: both cost functions on both maps, to decide which one the project keeps. */
     private static void printDecisionTable() {
         if (CAMPUS_REPORTS.isEmpty()) return;
-        section("DECISION TABLE: which cost function should SmartRoute use?");
+        section("BEFORE / AFTER: old per-segment cost formula vs current per-km CostCalculator");
         System.out.println("  Change vs plain shortest path, summed over all evaluated trips (negative = less).");
         System.out.println();
         System.out.println("  CAMPUS (real conditions data, all 380 trips):");
@@ -428,8 +432,8 @@ public class EvaluationDemo {
             System.out.print(EvaluationRunner.formatCostModelComparison(PATIALA_REPORTS));
         }
         System.out.println();
-        System.out.println("  What to look for: a good cost function should cut potholes (and time, for FASTEST)");
-        System.out.println("  without large detours. Compare the per-segment and per-km columns on each map.");
+        System.out.println("  per-segment = old formula (condition penalties once per road segment)");
+        System.out.println("  per-km      = current CostCalculator (condition penalties per km of road)");
     }
 
     // ==================================================================

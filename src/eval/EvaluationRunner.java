@@ -7,7 +7,7 @@ import algo.PathFinder;
 import algo.PathResult;
 import config.RoutePreferences;
 import cost.CostCalculator;
-import cost.PerKmCostCalculator;
+import cost.PerSegmentCostCalculator;
 import cost.RoutingMode;
 import explain.RouteExplanation.Verdict;
 import model.Edge;
@@ -77,16 +77,16 @@ public class EvaluationRunner {
     public record CostModel(String id, String description, CostCalculator calculator) {
     }
 
-    /** The original Module 3 CostCalculator: condition penalties charged once per road segment. */
+    /** The original Module 3 formula (PerSegmentCostCalculator): condition penalties once per road segment. */
     public static CostModel perSegment() {
-        return new CostModel("per-segment", "original CostCalculator: condition penalties per road segment",
-                new CostCalculator());
+        return new CostModel("per-segment", "OLD formula (PerSegmentCostCalculator): condition penalties per road segment",
+                new PerSegmentCostCalculator());
     }
 
-    /** PerKmCostCalculator: condition penalties scaled by segment length. */
+    /** The project's cost function (CostCalculator): condition penalties per km of road. */
     public static CostModel perKm() {
-        return new CostModel("per-km", "PerKmCostCalculator: condition penalties per km of road",
-                new PerKmCostCalculator());
+        return new CostModel("per-km", "CURRENT CostCalculator: condition penalties per km of road",
+                new CostCalculator());
     }
 
     public static List<CostModel> bothCostModels() {
@@ -131,7 +131,7 @@ public class EvaluationRunner {
 
     /** Evaluates every ordered pair of distinct nodes under every setting (used for the small campus map). */
     public ModeReport runCampus(RoadNetwork network, List<Setting> settings) {
-        return runCampus(network, settings, perSegment());
+        return runCampus(network, settings, perKm());
     }
 
     public ModeReport runCampus(RoadNetwork network, List<Setting> settings, CostModel model) {
@@ -151,7 +151,7 @@ public class EvaluationRunner {
      * and every setting is evaluated on exactly the same trips.
      */
     public ModeReport runSampledTrips(RoadNetwork network, List<Setting> settings, int samples, long seed) {
-        return runSampledTrips(network, settings, samples, seed, perSegment());
+        return runSampledTrips(network, settings, samples, seed, perKm());
     }
 
     public ModeReport runSampledTrips(RoadNetwork network, List<Setting> settings, int samples, long seed,

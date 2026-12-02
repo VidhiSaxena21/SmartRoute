@@ -40,7 +40,7 @@ public class RouteComparator {
         this(network, new CostCalculator());
     }
 
-    /** Uses the given cost function (e.g. PerKmCostCalculator) for routing and explanations. */
+    /** Uses the given cost function (e.g. PerSegmentCostCalculator for the before/after comparison) for routing and explanations. */
     public RouteComparator(RoadNetwork network, CostCalculator calculator) {
         if (network == null) throw new IllegalArgumentException("Network cannot be null.");
         if (calculator == null) throw new IllegalArgumentException("Cost calculator cannot be null.");

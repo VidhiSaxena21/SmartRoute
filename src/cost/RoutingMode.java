@@ -11,9 +11,9 @@ public enum RoutingMode {
     SHORTEST("Shortest Route", "Minimizes total geographical distance, disregarding road surface conditions."),
 
     /**
-     * Minimizes travel time, heavily avoiding traffic congestion.
+     * Minimizes travel time (which already includes slowdowns from traffic congestion).
      */
-    FASTEST("Fastest Route", "Prioritizes minimum travel time and avoids traffic congestion."),
+    FASTEST("Fastest Route", "Prioritizes minimum travel time (travel time already accounts for traffic congestion)."),
 
     /**
      * Prioritizes smooth asphalt, avoiding potholes and damaged road surfaces.

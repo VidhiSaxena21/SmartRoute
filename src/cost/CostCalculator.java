@@ -5,8 +5,15 @@ import model.Edge;
 /**
  * Calculates the combined multi-criteria traversal cost for an edge (Module 3).
  *
- * Implements the normalized cost function:
- * C(e) = wd * D(e) + wt * T(e) + wp * P(e) + wq * Q(e) + wc * G(e) + ws * S(e)
+ * Implements the normalized cost function (road conditions charged PER KM of road):
+ * C(e) = wd * D(e) + wt * T(e) + D(e) * (wp * P(e) + wq * Q(e) + wc * G(e) + ws * S(e))
+ *
+ * The four condition penalties are multiplied by D(e), the segment's length in reference
+ * distances, so 1 km of potholes costs ten times more than 100 m of potholes. An earlier
+ * version added them once per road segment whatever its length; on real maps (segments
+ * from a few metres to several km) that made routes avoid junctions instead of bad roads.
+ * The old formula is kept in PerSegmentCostCalculator for the Module 8 before/after
+ * comparison. A segment exactly one reference distance long costs the same in both.
  *
  * Where:
  * - D(e) = Normalized distance [distance / referenceDistance]
@@ -112,13 +119,13 @@ public class CostCalculator {
         // 6. Safety penalty S(e) in [0.0, 1.0] (higher safety = lower penalty)
         double safetyPenalty = 1.0 - (edge.getSafetyScore() / 10.0);
 
-        // Weighted summation
+        // Weighted summation: condition penalties scale with the segment's length (per km)
         double totalCost = (weights.getDistanceWeight() * normDistance)
                 + (weights.getTravelTimeWeight() * normTime)
-                + (weights.getPotholeWeight() * potholePenalty)
+                + normDistance * ((weights.getPotholeWeight() * potholePenalty)
                 + (weights.getRoadQualityWeight() * qualityPenalty)
                 + (weights.getTrafficWeight() * trafficPenalty)
-                + (weights.getSafetyWeight() * safetyPenalty);
+                + (weights.getSafetyWeight() * safetyPenalty));
 
         // Ensure non-negative cost for graph algorithms
         return Math.max(MIN_POSITIVE_COST, totalCost);
@@ -130,10 +137,11 @@ public class CostCalculator {
     public CostBreakdown getCostBreakdown(Edge edge, Weights weights) {
         double normD = edge.getDistance() / referenceDistanceKm;
         double normT = edge.getEstimatedTime() / referenceTimeMin;
-        double normP = edge.getPotholeSeverity() / 10.0;
-        double normQ = 1.0 - (edge.getRoadQuality() / 10.0);
-        double normG = edge.getTrafficLevel() / 10.0;
-        double normS = 1.0 - (edge.getSafetyScore() / 10.0);
+        // Condition penalties per reference distance of road, matching calculateCost.
+        double normP = (edge.getPotholeSeverity() / 10.0) * normD;
+        double normQ = (1.0 - (edge.getRoadQuality() / 10.0)) * normD;
+        double normG = (edge.getTrafficLevel() / 10.0) * normD;
+        double normS = (1.0 - (edge.getSafetyScore() / 10.0)) * normD;
 
         double wdD = weights.getDistanceWeight() * normD;
         double wtT = weights.getTravelTimeWeight() * normT;
