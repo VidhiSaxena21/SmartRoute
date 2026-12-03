@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartRoute</title>
+  <meta name="description" content="SmartRoute: multi-criteria route planning that weighs distance, time, potholes, road quality, traffic and safety.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2347745B'/%3E%3Ccircle cx='10' cy='22' r='3.2' fill='none' stroke='%23F8F8F5' stroke-width='2'/%3E%3Ccircle cx='22' cy='10' r='3.2' fill='%23F8F8F5'/%3E%3Cpath d='M12.5 19.5 C 16 18, 16 14, 19.5 12.5' fill='none' stroke='%23F8F8F5' stroke-width='2' stroke-linecap='round' stroke-dasharray='1 3.2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" />
+        <circle class="mark-start" cx="10" cy="22" r="3.2" />
+        <circle class="mark-end" cx="22" cy="10" r="3.2" />
+        <path class="mark-path" d="M12.5 19.5 C 16 18, 16 14, 19.5 12.5" />
+      </svg>
+      <span class="wordmark">SmartRoute</span>
+      <span class="tagline">Navigate beyond distance.</span>
+    </div>
+
+    <div class="segmented map-switch" id="mapSwitch" role="tablist" aria-label="Map">
+      <button type="button" role="tab" data-map="campus" aria-selected="true">Campus</button>
+      <button type="button" role="tab" data-map="patiala" aria-selected="false">Patiala</button>
+    </div>
+
+    <div class="topbar-end">
+      <span class="status" id="engineStatus" data-state="pending">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="status-text">Connecting to engine</span>
+      </span>
+      <button type="button" class="icon-btn" id="infoBtn" aria-label="About SmartRoute">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v4.5"/><circle cx="10" cy="6.4" r=".6" class="fill"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout" id="layout" data-results="closed">
+    <aside class="sidebar" aria-label="Route settings">
+      <div class="sidebar-scroll">
+        <section class="block">
+          <h2 class="block-title">Plan a route</h2>
+          <div class="trip">
+            <div class="trip-rail" aria-hidden="true">
+              <span class="rail-start"></span>
+              <span class="rail-line"></span>
+              <span class="rail-end"></span>
+            </div>
+            <div class="trip-fields">
+              <div class="combo" id="fromCombo">
+                <input id="fromInput" type="text" autocomplete="off" spellcheck="false"
+                       placeholder="Starting point" role="combobox" aria-expanded="false"
+                       aria-controls="fromList" aria-autocomplete="list" aria-label="Starting point">
+                <ul class="combo-list" id="fromList" role="listbox" hidden></ul>
+              </div>
+              <div class="combo" id="toCombo">
+                <input id="toInput" type="text" autocomplete="off" spellcheck="false"
+                       placeholder="Destination" role="combobox" aria-expanded="false"
+                       aria-controls="toList" aria-autocomplete="list" aria-label="Destination">
+                <ul class="combo-list" id="toList" role="listbox" hidden></ul>
+              </div>
+            </div>
+            <button type="button" class="icon-btn swap" id="swapBtn" aria-label="Swap start and destination">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4v12M7 4 4.5 6.5M7 4l2.5 2.5M13 16V4M13 16l-2.5-2.5M13 16l2.5-2.5"/></svg>
+            </button>
+          </div>
+          <p class="hint" id="pickHint">Search by name, or click the map to pick a point.</p>
+        </section>
+
+        <section class="block">
+          <h2 class="block-title">Optimise for</h2>
+          <div class="modes" id="modes" role="radiogroup" aria-label="Routing mode"></div>
+        </section>
+
+        <section class="block" id="customBlock" hidden>
+          <h2 class="block-title">Your priorities</h2>
+          <div class="weights" id="weights"></div>
+          <p class="hint">Shares are scaled so they always add up to 100%.</p>
+        </section>
+
+        <section class="block collapsible" id="prefsBlock">
+          <button type="button" class="collapse-head" id="prefsHead" aria-expanded="false" aria-controls="prefsBody">
+            <span>Route preferences</span>
+            <span class="pref-count" id="prefCount"></span>
+            <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+          </button>
+          <div class="collapse-body" id="prefsBody" hidden>
+            <div class="limits" id="limits"></div>
+            <div class="algo">
+              <span class="algo-label">Search algorithm</span>
+              <div class="segmented small" id="algoSwitch" role="radiogroup" aria-label="Search algorithm">
+                <button type="button" data-algo="astar" aria-checked="true" role="radio">A*</button>
+                <button type="button" data-algo="dijkstra" aria-checked="false" role="radio">Dijkstra</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" class="cta" id="findBtn" disabled>
+          <span class="cta-label">Find optimal route</span>
+          <span class="spinner" aria-hidden="true"></span>
+        </button>
+        <p class="cta-note" id="ctaNote" role="status">Choose a start and a destination.</p>
+      </div>
+    </aside>
+
+    <section class="map-area" aria-label="Map">
+      <div id="map"></div>
+      <div class="progress" id="progress" aria-hidden="true"></div>
+      <div class="map-banner" id="mapBanner" role="status"></div>
+
+      <div class="map-tools">
+        <div class="segmented small floating" id="routeView" role="radiogroup" aria-label="Routes shown" hidden>
+          <button type="button" data-view="both" role="radio" aria-checked="true">Both</button>
+          <button type="button" data-view="smart" role="radio" aria-checked="false">SmartRoute</button>
+          <button type="button" data-view="shortest" role="radio" aria-checked="false">Shortest</button>
+        </div>
+        <button type="button" class="chip-toggle floating" id="conditionsBtn" aria-pressed="false">
+          <span class="swatch-row" aria-hidden="true"><i></i><i></i><i></i></span>
+          Road conditions
+        </button>
+      </div>
+
+      <div class="legend floating" id="legend">
+        <div class="legend-row"><span class="legend-line smart"></span>SmartRoute</div>
+        <div class="legend-row"><span class="legend-line shortest"></span>Shortest path</div>
+        <div class="legend-row" id="legendAlt" hidden><span class="legend-line alt"></span>Alternatives</div>
+        <div class="legend-conditions" id="legendConditions" hidden>
+          <span>Potholes</span>
+          <span class="scale"><i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i></span>
+          <span class="scale-ends"><span>few</span><span>severe</span></span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="results" id="results" aria-label="Route results" aria-live="polite"></aside>
+  </main>
+
+  <dialog class="modal" id="infoModal" aria-labelledby="infoTitle">
+    <div class="modal-head">
+      <h2 id="infoTitle">About SmartRoute</h2>
+      <button type="button" class="icon-btn" id="infoClose" aria-label="Close">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p>SmartRoute plans routes using six factors instead of distance alone: distance, travel time, potholes, road quality, traffic and safety. Pick what matters most, and SmartRoute explains what it chose and what it gave up.</p>
+      <dl class="facts">
+        <div><dt>Routing engine</dt><dd>Java: Dijkstra and A* on a weighted road graph, a multi-criteria cost per road, and alternative routes found by penalising roads already used.</dd></div>
+        <div><dt>Campus map</dt><dd>20 intersections on the Thapar University campus with road-condition data.</dd></div>
+        <div><dt>Patiala map</dt><dd>The real Patiala road network from OpenStreetMap (16,347 intersections). Road conditions on this map are simulated, because OpenStreetMap has no pothole or traffic data.</dd></div>
+      </dl>
+      <p class="fine">Map data © OpenStreetMap contributors, available under the Open Database License.</p>
+    </div>
+  </dialog>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

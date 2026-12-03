@@ -15,7 +15,33 @@ Requires **Java 17+** (tested on Java 21). No external libraries.
 
 ---
 
-## Quick start
+## Run the web app
+
+```bash
+# compile (Git Bash / macOS / Linux)
+javac -d out $(find src -name '*.java')
+# or in Windows PowerShell
+javac -d out (Get-ChildItem -Path src -Recurse -Filter *.java).FullName
+
+# start the server from the SmartRoute folder
+java -cp out SmartRouteServer
+```
+
+Then open **http://localhost:8080** in a browser (stop the server with Ctrl+C; use
+`java -cp out SmartRouteServer 8081` if port 8080 is busy).
+
+Pick Campus or Patiala, choose a start and destination (search by name or click the map), pick a
+mode, optionally set route preferences, and press **Find optimal route**. The page shows the
+SmartRoute path against the plain shortest path, up to two alternatives, a plain-language
+"Why this route?" explanation with a detailed breakdown, and a side-by-side comparison.
+
+The background map tiles come from OpenStreetMap and need an internet connection; everything else
+(routing, explanations, fonts and the Leaflet map library) runs locally. Campus intersection
+positions are approximate, so campus routes may sit slightly off the streets on the background map.
+
+---
+
+## Demos and tests
 
 Run all commands from the `SmartRoute` folder.
 
@@ -53,7 +79,7 @@ Each demo prints `[PASS]` / `[FAIL]` checks and ends with `RESULT: N checks pass
 | 6 | Alternative routes (edge-penalty method) | `routing/` | Rajat |
 | 7 | Explanation engine (simple driver view + detailed view) | `explain/` | Yashti |
 | 8 | Comparison and evaluation (campus + Patiala) | `eval/`, `data/OsmLoader`, `data/ConditionSimulator`, `data/MapCsv` | Yashti |
-| 9 | User interface | *in progress* | Yashti |
+| 9 | Web app: Java API server + map-based web page | `server/`, `SmartRouteServer`, `web/` | Yashti |
 
 ---
 
@@ -71,12 +97,33 @@ SmartRoute/
 │   ├── routing/    RoutePlanner, AlternativeRouteFinder
 │   ├── explain/    RouteExplainer, RouteExplanation, RouteMetrics
 │   ├── eval/       EvaluationRunner, RouteComparator, TripResult
+│   ├── server/     ApiServer, RouteService, MapRegistry, Json (built-in HttpServer)
 │   ├── Main.java, RoutingDemo.java, ExplainerDemo.java, EvaluationDemo.java
-│   └── PatialaMapBuilder.java
+│   ├── PatialaMapBuilder.java
+│   └── SmartRouteServer.java   starts the web app
+├── web/            index.html, css/ (design tokens + styles), js/ (api, map, app),
+│                   vendor/ (Leaflet 1.9.4, Inter font)
 ├── data/           campus_roads.csv, patiala.osm.gz, patiala_nodes.csv, patiala_roads.csv
 ├── results/        CSV output of EvaluationDemo
 └── campus_map.html quick visual check of the campus graph (temporary)
 ```
+
+---
+
+## Web API
+
+All endpoints are `GET` and return JSON. The web page uses only these; it never computes routes itself.
+
+| Endpoint | Returns |
+|----------|---------|
+| `/api/health` | Engine status and which maps are available |
+| `/api/maps` | Maps with size, bounds and centre |
+| `/api/nodes?map=campus` | Intersections as `[id, name, lat, lon]` |
+| `/api/roads?map=campus` | Roads with conditions (for the "Road conditions" layer) |
+| `/api/route?map=..&from=..&to=..&mode=..` | Recommended route, shortest baseline, explanation, alternatives and Dijkstra/A* statistics |
+
+`/api/route` also accepts `w=distance,time,potholes,quality,traffic,safety` (CUSTOM mode),
+`maxPothole`, `maxTraffic`, `minSafety` (0-10 limits), `algorithm=astar|dijkstra` and `alternatives=0-3`.
 
 ---
 
@@ -217,4 +264,5 @@ how long you drive on them.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
 Open Database License (ODbL). Patiala extract via [BBBike](https://extract.bbbike.org).
+Map display: [Leaflet](https://leafletjs.com) (BSD-2-Clause). Font: [Inter](https://rsms.me/inter/) (SIL Open Font License).
 Road conditions on the Patiala map are simulated by SmartRoute and are not OpenStreetMap data.
